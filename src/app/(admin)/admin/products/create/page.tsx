@@ -1,5 +1,5 @@
-import { ProductListPage } from "@/view/admin-dashboard/products/list";
+import { CreateProductPage } from "@/view/admin-dashboard/products/create";
 
 export default function Page() {
-  return <ProductListPage />;
+  return <CreateProductPage />;
 }
