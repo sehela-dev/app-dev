@@ -8,6 +8,7 @@ export const getProductList: TProductItemList = async ({ page, limit, search }) 
       page,
       page_size: limit,
       ...(search ? { q: search } : null),
+      view: "full",
     },
   });
   return res.data;
