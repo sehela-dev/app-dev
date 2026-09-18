@@ -1,6 +1,7 @@
 // import { AuthMemberProvider } from "@/context/member.ctx";
 // import AuthMemberGuard from "@/layout/authguard-member-layout";
 import { AuthProvider } from "@/context/member.ctx";
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -14,5 +15,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <AuthProvider>{children}</AuthProvider>;
+  return (
+    <AuthProvider>
+      {children}
+      <Analytics />
+    </AuthProvider>
+  );
 }
