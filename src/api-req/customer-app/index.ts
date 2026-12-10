@@ -8,3 +8,4 @@ export * from "./payments";
 export * from "./products";
 export * from "./public";
 export * from "./waitlist";
+export * from "./site-content";

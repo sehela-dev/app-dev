@@ -16,6 +16,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { usePaymentMethodCtx } from "@/context/payment-method.ctx";
+import { PURCHASE_TERMS_CONTENT_DEFAULT } from "@/constants/site-content";
+import { useSiteContent } from "@/hooks/api/queries/customer/use-site-content";
 import { useCreateBooking, useCreatePublicBooking, useValidateVoucher } from "@/hooks/api/mutations/customers";
 import { useGetEligibleCredits, useGetMyCredits } from "@/hooks/api/queries/customer/profile";
 import { useGetPublicSession } from "@/hooks/api/queries/customer/public";
@@ -77,6 +79,7 @@ export const CheckoutSessionView = () => {
   const [tncAgreed, setTncAgreed] = useState(false);
   const [validatedVoucher, setValidatedVoucher] = useState<IValidateVoucherResponse | null>(null);
   const [voucherError, setVoucherError] = useState<string | null>(null);
+  const { content: purchaseTerms } = useSiteContent("purchase_terms", PURCHASE_TERMS_CONTENT_DEFAULT);
 
   const { data: session, isLoading, isError, refetch: refetchSession } = useGetPublicSession(typeof id === "string" ? id : undefined);
   const { data: creditsData, isLoading: creditsLoading } = useGetMyCredits();
@@ -545,16 +548,9 @@ export const CheckoutSessionView = () => {
           <div className="flex flex-col gap-1.5 rounded-2xl border border-brand-100 bg-white px-4 py-3.5">
             <p className="text-xs font-semibold text-brand-900">Purchase terms</p>
             <ul className="flex list-disc flex-col gap-1 pl-4 text-[11px] leading-relaxed text-gray-500">
-              <li>All bookings and purchases must be paid in full at the time of booking or purchase and are non-refundable.</li>
-              <li>
-                If you cancel your class booking more than 6 hours before the scheduled class, the amount paid may be
-                converted into Sehela Space credit for future bookings.
-              </li>
-              <li>Cancellations within 6 hours before the scheduled class and no-shows receive no refund or credit.</li>
-              <li>
-                Sehela Space credit is not redeemable for cash and may only be used for eligible future bookings at Sehela
-                Space.
-              </li>
+              {purchaseTerms.paragraphs.map((paragraph, index) => (
+                <li key={index}>{paragraph}</li>
+              ))}
             </ul>
             <button
               type="button"

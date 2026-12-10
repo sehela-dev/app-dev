@@ -10,9 +10,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { TNC_PARAGRAPHS } from "@/constants/nav-item";
-
-export { TNC_PARAGRAPHS };
+import { TNC_CONTENT_DEFAULT } from "@/constants/site-content";
+import { useSiteContent } from "@/hooks/api/queries/customer/use-site-content";
+import { formatSiteContentDate } from "@/lib/site-content";
 
 
 
@@ -31,6 +31,7 @@ export const TncDialog = ({
 }: TncDialogProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+  const { content, updatedAt } = useSiteContent("tnc", TNC_CONTENT_DEFAULT);
 
   useEffect(() => {
     if (!open) {
@@ -67,6 +68,7 @@ export const TncDialog = ({
         <DialogHeader className="shrink-0 border-b border-gray-200 px-6 py-4 pr-12 text-left">
           <DialogTitle className="text-brand-500">{title}</DialogTitle>
           <DialogDescription className="text-sm text-gray-500">
+            {updatedAt ? `Last updated ${formatSiteContentDate(updatedAt)}. ` : ""}
             Please scroll to the bottom to read the full document before accepting.
           </DialogDescription>
         </DialogHeader>
@@ -77,8 +79,8 @@ export const TncDialog = ({
           className="max-h-[min(50vh,420px)] overflow-y-auto px-6 py-4"
         >
           <ol className="list-decimal space-y-4 pl-4 text-sm leading-relaxed text-brand-500">
-            {TNC_PARAGRAPHS.map((paragraph) => (
-              <li key={paragraph.slice(0, 48)} className="pl-1">
+            {content.paragraphs.map((paragraph, index) => (
+              <li key={index} className="pl-1">
                 {paragraph}
               </li>
             ))}

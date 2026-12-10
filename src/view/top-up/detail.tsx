@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuthMember } from "@/context/member.ctx";
+import { PURCHASE_TERMS_CONTENT_DEFAULT } from "@/constants/site-content";
+import { useSiteContent } from "@/hooks/api/queries/customer/use-site-content";
 import { useInitiatePackagePurchase, useRetryPackagePayment, useValidateVoucher } from "@/hooks/api/mutations/customers";
 import { useGetPublicCreditPackageDetail } from "@/hooks/api/queries/customer/public";
 import { useGetPaymentStatus } from "@/hooks/api/queries/customer/payments";
@@ -46,6 +48,7 @@ export const TopUpCreditDetailView = ({ id }: { id: string }) => {
   const { data, isLoading, isError } = useGetPublicCreditPackageDetail(id);
   const { mutateAsync, isPending } = useInitiatePackagePurchase();
   const { mutateAsync: validateVoucherAsync, isPending: voucherValidating } = useValidateVoucher();
+  const { content: purchaseTerms } = useSiteContent("purchase_terms", PURCHASE_TERMS_CONTENT_DEFAULT);
   const retryMutation = useRetryPackagePayment();
   const snapBusyRef = useRef(false);
   const [agreed, setAgreed] = useState(false);
@@ -578,16 +581,9 @@ export const TopUpCreditDetailView = ({ id }: { id: string }) => {
         <div className="flex flex-col gap-1.5 rounded-2xl border border-brand-100 bg-white px-4 py-3.5">
           <p className="text-xs font-semibold text-brand-900">Purchase terms</p>
           <ul className="flex list-disc flex-col gap-1 pl-4 text-[11px] leading-relaxed text-gray-500">
-            <li>All bookings and purchases must be paid in full at the time of booking or purchase and are non-refundable.</li>
-            <li>
-              If you cancel your class booking more than 6 hours before the scheduled class, the amount paid may be
-              converted into Sehela Space credit for future bookings.
-            </li>
-            <li>Cancellations within 6 hours before the scheduled class and no-shows receive no refund or credit.</li>
-            <li>
-              Sehela Space credit is not redeemable for cash and may only be used for eligible future bookings at Sehela
-              Space.
-            </li>
+            {purchaseTerms.paragraphs.map((paragraph, index) => (
+              <li key={index}>{paragraph}</li>
+            ))}
           </ul>
           <button
             type="button"
