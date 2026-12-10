@@ -2,14 +2,19 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  PACKAGE_TERMS_CONTENT_DEFAULT,
   SITE_CONTENT_DEFAULTS,
   SITE_CONTENT_LABELS,
   SITE_CONTENT_TERMS_KEYS,
+  TNC_CONTENT_DEFAULT,
+  type ParagraphsContent,
   type SiteContentKey,
 } from "@/constants/site-content";
 import { useGetSiteContent } from "@/hooks/api/queries/admin/site-content";
 import { useUpdateSiteContent } from "@/hooks/api/mutations/admin/use-update-site-content";
 import { formatSiteContentDate, mergeSiteContent } from "@/lib/site-content";
+import { HomeSectionPreview } from "@/view/home/sections";
+import { TermsDocument } from "@/view/terms-and-conditions/document";
 import { toast } from "sonner";
 
 import { ContentForm, type ContentValue } from "./content-form";
@@ -19,6 +24,10 @@ export const AdminContentPage = () => {
   const updateContent = useUpdateSiteContent();
 
   const rowByKey = new Map(data.map((row) => [row.key, row]));
+  const packageTerms = mergeSiteContent(
+    PACKAGE_TERMS_CONTENT_DEFAULT,
+    rowByKey.get("package_terms")?.content,
+  );
 
   const saveContent = (key: SiteContentKey, next: ContentValue) => {
     if (key !== "home") {
@@ -53,6 +62,26 @@ export const AdminContentPage = () => {
           fallback={fallback}
           isSaving={isSaving}
           onSave={(next) => saveContent(key, next)}
+          renderSectionPreview={key === "home"
+            ? (section, value) => (
+              <HomeSectionPreview
+                section={section}
+                content={value}
+                packageTerms={packageTerms}
+              />
+            )
+            : undefined}
+          renderDocumentPreview={key === "home" ? undefined : (draft) =>
+            key === "tnc"
+              ? <TermsDocument content={mergeSiteContent(TNC_CONTENT_DEFAULT, draft)} />
+              : (
+                <ParagraphsPreview
+                  content={mergeSiteContent(
+                    SITE_CONTENT_DEFAULTS[key] as ParagraphsContent,
+                    draft,
+                  )}
+                />
+              )}
         />
       </div>
     );
@@ -113,3 +142,15 @@ export const AdminContentPage = () => {
     </div>
   );
 };
+
+function ParagraphsPreview({ content }: { content: ParagraphsContent }) {
+  return (
+    <div className="max-h-[420px] overflow-y-auto rounded-xl border border-brand-100 bg-brand-25 p-4">
+      <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-brand-900">
+        {content.paragraphs.map((paragraph, index) => (
+          <li key={index}>{paragraph}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}

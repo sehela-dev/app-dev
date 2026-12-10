@@ -8,13 +8,15 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowDown,
   ArrowUp,
+  Eye,
+  EyeOff,
   Loader2,
   Plus,
   RotateCcw,
   Save,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 export type ContentValue = string | ContentValue[] | { [key: string]: ContentValue };
 
@@ -58,6 +60,8 @@ interface ContentFormProps {
   fallback: ContentValue;
   isSaving: boolean;
   onSave: (content: ContentValue) => void;
+  renderSectionPreview?: (name: string, value: ContentValue) => ReactNode;
+  renderDocumentPreview?: (draft: ContentValue) => ReactNode;
 }
 
 export function ContentForm({
@@ -65,9 +69,12 @@ export function ContentForm({
   fallback,
   isSaving,
   onSave,
+  renderSectionPreview,
+  renderDocumentPreview,
 }: ContentFormProps) {
   const [draft, setDraft] = useState<ContentValue>(content);
   const [dirty, setDirty] = useState(false);
+  const [showDocumentPreview, setShowDocumentPreview] = useState(false);
 
   const update = (value: ContentValue) => {
     setDraft(value);
@@ -84,6 +91,23 @@ export function ContentForm({
 
   return (
     <div className="flex flex-col gap-4">
+      {renderDocumentPreview && (
+        <div className="flex flex-col gap-2">
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowDocumentPreview((open) => !open)}
+            >
+              {showDocumentPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {showDocumentPreview ? "Hide preview" : "Preview document"}
+            </Button>
+          </div>
+          {showDocumentPreview && renderDocumentPreview(draft)}
+        </div>
+      )}
+
       {Object.entries(draft).map(([key, value]) => (
         <FieldEditor
           key={key}
@@ -92,6 +116,7 @@ export function ContentForm({
           fallback={isObject(fallback) ? fallback[key] : undefined}
           onChange={(next) => update({ ...draft, [key]: next })}
           depth={0}
+          renderSectionPreview={renderSectionPreview}
         />
       ))}
 
@@ -123,6 +148,7 @@ interface FieldEditorProps {
   fallback?: ContentValue;
   onChange: (value: ContentValue) => void;
   depth: number;
+  renderSectionPreview?: (name: string, value: ContentValue) => ReactNode;
 }
 
 function FieldEditor({
@@ -131,6 +157,7 @@ function FieldEditor({
   fallback,
   onChange,
   depth,
+  renderSectionPreview,
 }: FieldEditorProps) {
   if (typeof value === "string") {
     const long = value.length > 90 || LONG_FIELD.test(name);
@@ -183,12 +210,11 @@ function FieldEditor({
 
     if (depth === 0) {
       return (
-        <Card>
-          <CardHeader>
-            <CardTitle>{labelFor(name)}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">{fields}</CardContent>
-        </Card>
+        <SectionCard
+          title={labelFor(name)}
+          fields={fields}
+          preview={renderSectionPreview?.(name, value)}
+        />
       );
     }
 
@@ -201,6 +227,45 @@ function FieldEditor({
   }
 
   return null;
+}
+
+function SectionCard({
+  title,
+  fields,
+  preview,
+}: {
+  title: string;
+  fields: ReactNode;
+  preview?: ReactNode;
+}) {
+  const [showPreview, setShowPreview] = useState(false);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>{title}</CardTitle>
+          {preview && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPreview((open) => !open)}
+            >
+              {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {showPreview ? "Hide preview" : "Preview"}
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {showPreview && preview && (
+          <div className="border-b border-brand-100 pb-4">{preview}</div>
+        )}
+        {fields}
+      </CardContent>
+    </Card>
+  );
 }
 
 function ArrayEditor({
