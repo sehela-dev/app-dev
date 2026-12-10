@@ -2,6 +2,7 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  HOME_CONTENT_DEFAULT,
   PACKAGE_TERMS_CONTENT_DEFAULT,
   SITE_CONTENT_DEFAULTS,
   SITE_CONTENT_LABELS,
@@ -13,7 +14,7 @@ import {
 import { useGetSiteContent } from "@/hooks/api/queries/admin/site-content";
 import { useUpdateSiteContent } from "@/hooks/api/mutations/admin/use-update-site-content";
 import { formatSiteContentDate, mergeSiteContent } from "@/lib/site-content";
-import { HomeSectionPreview } from "@/view/home/sections";
+import { HomePagePreview, HomeSectionPreview } from "@/view/home/sections";
 import { TermsDocument } from "@/view/terms-and-conditions/document";
 import { toast } from "sonner";
 
@@ -68,6 +69,15 @@ export const AdminContentPage = () => {
                 section={section}
                 content={value}
                 packageTerms={packageTerms}
+              />
+            )
+            : undefined}
+          renderPagePreview={key === "home"
+            ? (draft, activeSection) => (
+              <HomePagePreview
+                content={mergeSiteContent(HOME_CONTENT_DEFAULT, draft)}
+                packageTerms={packageTerms}
+                activeSection={activeSection}
               />
             )
             : undefined}

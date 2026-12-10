@@ -6,7 +6,7 @@ import type {
 } from "@/constants/site-content";
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 export const HOME_CSS = `
         .client-content{
@@ -105,6 +105,18 @@ export const HOME_CSS = `
         .client-content .shop-visual{height:160px;border-radius:16px;background:linear-gradient(135deg,var(--peach),var(--mint-soft));border:1px solid var(--line);overflow:hidden;margin-bottom:18px}
         .client-content .shop-visual img{width:100%;height:100%;object-fit:cover}
       `;
+
+const PREVIEW_CSS = `${HOME_CSS}\n.client-content.preview .reveal{opacity:1;transform:none;transition:none}\n.client-content.preview a{pointer-events:none;cursor:default}`;
+
+const SECTION_ANCHOR: Record<string, string> = {
+  hero: "home",
+  classes: "classes",
+  workshops: "workshops",
+  training: "training",
+  locations: "locations",
+  pricing: "pricing",
+  shop: "shop",
+};
 
 export function HomeHeroSection({ content }: { content: HomeContent["hero"] }) {
   return (
@@ -392,6 +404,41 @@ export function HomeShopSection({ content }: { content: HomeContent["shop"] }) {
   );
 }
 
+export function HomePagePreview({
+  content,
+  packageTerms,
+  activeSection,
+}: {
+  content: HomeContent;
+  packageTerms: ParagraphsContent;
+  activeSection?: string | null;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!activeSection) return;
+    const anchor = SECTION_ANCHOR[activeSection];
+    if (!anchor) return;
+    const target = containerRef.current?.querySelector(`#${anchor}`);
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [activeSection]);
+
+  return (
+    <>
+      <style>{PREVIEW_CSS}</style>
+      <div ref={containerRef} className="client-content preview">
+        <HomeHeroSection content={content.hero} />
+        <HomeClassesSection content={content.classes} />
+        <HomeWorkshopsSection content={content.workshops} />
+        <HomeTrainingSection content={content.training} />
+        <HomeLocationsSection content={content.locations} />
+        <HomePricingSection content={content.pricing} terms={packageTerms} />
+        <HomeShopSection content={content.shop} />
+      </div>
+    </>
+  );
+}
+
 export function HomeSectionPreview({
   section,
   content,
@@ -436,7 +483,7 @@ export function HomeSectionPreview({
 
   return (
     <div className="max-h-[520px] overflow-y-auto rounded-xl border border-brand-100">
-      <style>{`${HOME_CSS}\n.client-content.preview .reveal{opacity:1;transform:none;transition:none}`}</style>
+      <style>{PREVIEW_CSS}</style>
       <div className="client-content preview">{preview}</div>
     </div>
   );

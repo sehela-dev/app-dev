@@ -62,6 +62,7 @@ interface ContentFormProps {
   onSave: (content: ContentValue) => void;
   renderSectionPreview?: (name: string, value: ContentValue) => ReactNode;
   renderDocumentPreview?: (draft: ContentValue) => ReactNode;
+  renderPagePreview?: (draft: ContentValue, activeSection: string | null) => ReactNode;
 }
 
 export function ContentForm({
@@ -71,10 +72,12 @@ export function ContentForm({
   onSave,
   renderSectionPreview,
   renderDocumentPreview,
+  renderPagePreview,
 }: ContentFormProps) {
   const [draft, setDraft] = useState<ContentValue>(content);
   const [dirty, setDirty] = useState(false);
   const [showDocumentPreview, setShowDocumentPreview] = useState(false);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
 
   const update = (value: ContentValue) => {
     setDraft(value);
@@ -89,55 +92,81 @@ export function ContentForm({
     );
   }
 
+  const sidePreview = renderPagePreview
+    ? renderPagePreview(draft, activeSection)
+    : renderDocumentPreview
+    ? renderDocumentPreview(draft)
+    : null;
+
   return (
-    <div className="flex flex-col gap-4">
-      {renderDocumentPreview && (
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowDocumentPreview((open) => !open)}
-            >
-              {showDocumentPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              {showDocumentPreview ? "Hide preview" : "Preview document"}
-            </Button>
+    <div className={sidePreview ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]" : "flex flex-col gap-4"}>
+      <div className="flex min-w-0 flex-col gap-4">
+        {renderDocumentPreview && (
+          <div className="flex flex-col gap-2 xl:hidden">
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDocumentPreview((open) => !open)}
+              >
+                {showDocumentPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                {showDocumentPreview ? "Hide preview" : "Preview document"}
+              </Button>
+            </div>
+            {showDocumentPreview && (
+              <div className="max-h-[520px] overflow-y-auto rounded-xl border border-brand-100">
+                {renderDocumentPreview(draft)}
+              </div>
+            )}
           </div>
-          {showDocumentPreview && renderDocumentPreview(draft)}
+        )}
+
+        {Object.entries(draft).map(([key, value]) => (
+          <FieldEditor
+            key={key}
+            name={key}
+            value={value}
+            fallback={isObject(fallback) ? fallback[key] : undefined}
+            onChange={(next) => update({ ...draft, [key]: next })}
+            depth={0}
+            renderSectionPreview={renderSectionPreview}
+            onSectionActive={setActiveSection}
+          />
+        ))}
+
+        <div className="sticky bottom-4 z-10 flex justify-end gap-2 rounded-xl border border-brand-100 bg-white/95 p-3 shadow-sm backdrop-blur">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!dirty || isSaving}
+            onClick={() => {
+              setDraft(content);
+              setDirty(false);
+            }}
+          >
+            <RotateCcw className="size-4" />
+            Reset
+          </Button>
+          <Button type="button" disabled={!dirty || isSaving} onClick={() => onSave(draft)}>
+            {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+            Save
+          </Button>
         </div>
-      )}
-
-      {Object.entries(draft).map(([key, value]) => (
-        <FieldEditor
-          key={key}
-          name={key}
-          value={value}
-          fallback={isObject(fallback) ? fallback[key] : undefined}
-          onChange={(next) => update({ ...draft, [key]: next })}
-          depth={0}
-          renderSectionPreview={renderSectionPreview}
-        />
-      ))}
-
-      <div className="sticky bottom-4 z-10 flex justify-end gap-2 rounded-xl border border-brand-100 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!dirty || isSaving}
-          onClick={() => {
-            setDraft(content);
-            setDirty(false);
-          }}
-        >
-          <RotateCcw className="size-4" />
-          Reset
-        </Button>
-        <Button type="button" disabled={!dirty || isSaving} onClick={() => onSave(draft)}>
-          {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-          Save
-        </Button>
       </div>
+
+      {sidePreview && (
+        <aside className="hidden xl:block">
+          <div className="sticky top-4 flex max-h-[calc(100vh-var(--header-height)-3rem)] flex-col gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Live preview
+            </p>
+            <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-brand-100 bg-white p-2">
+              {sidePreview}
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
@@ -149,6 +178,7 @@ interface FieldEditorProps {
   onChange: (value: ContentValue) => void;
   depth: number;
   renderSectionPreview?: (name: string, value: ContentValue) => ReactNode;
+  onSectionActive?: (name: string) => void;
 }
 
 function FieldEditor({
@@ -158,6 +188,7 @@ function FieldEditor({
   onChange,
   depth,
   renderSectionPreview,
+  onSectionActive,
 }: FieldEditorProps) {
   if (typeof value === "string") {
     const long = value.length > 90 || LONG_FIELD.test(name);
@@ -214,6 +245,7 @@ function FieldEditor({
           title={labelFor(name)}
           fields={fields}
           preview={renderSectionPreview?.(name, value)}
+          onActive={() => onSectionActive?.(name)}
         />
       );
     }
@@ -233,15 +265,17 @@ function SectionCard({
   title,
   fields,
   preview,
+  onActive,
 }: {
   title: string;
   fields: ReactNode;
   preview?: ReactNode;
+  onActive?: () => void;
 }) {
   const [showPreview, setShowPreview] = useState(false);
 
   return (
-    <Card>
+    <Card onFocusCapture={onActive}>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <CardTitle>{title}</CardTitle>
@@ -250,6 +284,7 @@ function SectionCard({
               type="button"
               variant="outline"
               size="sm"
+              className="xl:hidden"
               onClick={() => setShowPreview((open) => !open)}
             >
               {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -260,7 +295,7 @@ function SectionCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {showPreview && preview && (
-          <div className="border-b border-brand-100 pb-4">{preview}</div>
+          <div className="border-b border-brand-100 pb-4 xl:hidden">{preview}</div>
         )}
         {fields}
       </CardContent>
