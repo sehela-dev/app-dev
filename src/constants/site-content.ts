@@ -281,7 +281,7 @@ export const HOME_CONTENT_DEFAULT: HomeContent = {
       },
     ],
     note:
-      "All single sessions and packages must be **used within 30 days of the purchase date**. Once activated, the expiry countdown shown above begins on the date of your **first class**.",
+      "Packages must be **activated within 30 days of purchase**. If no class is booked by then, the package will be **activated automatically**. Validity starts from your first class or the auto-activation date, whichever comes first.",
     highlights: [
       {
         eyebrow: "Special Program",
@@ -340,10 +340,10 @@ export const PACKAGE_TERMS_DEFAULT: string[] = [
 ];
 
 export const PURCHASE_TERMS_DEFAULT: string[] = [
-  "All bookings and purchases must be paid in full at the time of booking or purchase and are non-refundable.",
-  "If you cancel your class booking more than 6 hours before the scheduled class, the amount paid may be converted into Sehela Space credit for future bookings.",
-  "Cancellations within 6 hours before the scheduled class and no-shows receive no refund or credit.",
-  "Sehela Space credit is not redeemable for cash and may only be used for eligible future bookings at Sehela Space.",
+  "All bookings and purchases must be paid in full at the time of booking and are non-refundable.",
+  "For regular classes, cancellations made at least 6 hours before the class are converted into Sehela Space credit. Workshops, special classes, and other non-regular classes are not eligible for credit or rescheduling.",
+  "Cancellations within 6 hours and no-shows are forfeited. Regular classes may be rescheduled for a fee (see T&C below).",
+  "Sehela Space credit cannot be redeemed for cash and is valid only for eligible future bookings.",
 ];
 
 export const TNC_DEFAULT: string[] = [
