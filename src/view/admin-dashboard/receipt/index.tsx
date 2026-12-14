@@ -215,6 +215,14 @@ export const OrderReceiptPage = () => {
                               {String(item.session.level).replace(/_/g, " ")}
                             </Badge>
                           )}
+                          {item.booking_status === "rescheduled" && (
+                            <Badge
+                              variant="outline"
+                              className="rounded-full border-amber-200 bg-amber-50 px-2 py-px text-[10px] font-semibold capitalize text-amber-700"
+                            >
+                              rescheduled
+                            </Badge>
+                          )}
                         </div>
                       )}
                       {item.session && (
@@ -246,6 +254,30 @@ export const OrderReceiptPage = () => {
                           <span className="text-xs text-gray-500 capitalize">
                             {item.session.instructor_name}
                             {item.session.place ? ` · ${item.session.place}` : ""}
+                          </span>
+                        </div>
+                      )}
+                      {item.rescheduled_to?.session && (
+                        <div className="mt-1 flex flex-col gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
+                          <span className="text-xs font-medium text-amber-700">Rescheduled to</span>
+                          <a
+                            href={`/admin/session/${item.rescheduled_to.session.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex w-fit items-center gap-1 text-xs font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700"
+                          >
+                            <span>
+                              {item.rescheduled_to.session.class?.class_name
+                                ? `[${item.rescheduled_to.session.class.class_name}] `
+                                : ""}
+                              {item.rescheduled_to.session.session_name}
+                            </span>
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </a>
+                          <span className="text-xs text-gray-500">
+                            {formatDateHelper(item.rescheduled_to.session.start_datetime, "EEEE, dd MMM yyyy")} ·{" "}
+                            {formatDateHelper(item.rescheduled_to.session.start_datetime, "HH:mm")} -{" "}
+                            {formatDateHelper(item.rescheduled_to.session.end_datetime, "HH:mm")}
                           </span>
                         </div>
                       )}

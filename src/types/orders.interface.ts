@@ -195,6 +195,12 @@ export interface IOrderedItem {
   variant?: string | null;
   qty: number;
   total_price: number;
+  booking_status?: string;
+  rescheduled_to?: {
+    booking_id: string;
+    booking_status: string;
+    session: IOrderedItemSession | null;
+  } | null;
   booked_for?: {
     user_id: string;
     name: string;
