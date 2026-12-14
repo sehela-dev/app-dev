@@ -693,6 +693,11 @@ export const SessionDetailPage = () => {
                 >
                   {data?.data?.status}
                 </Badge>
+                {data?.data?.type ? (
+                  <Badge variant="outline" className="capitalize font-bold">
+                    {data.data.type} session
+                  </Badge>
+                ) : null}
                 {data?.data?.is_credit_only ? <Badge variant="secondary">Credit Only</Badge> : null}
                 {data?.data?.is_published === false ? (
                   <Badge variant="secondary">
