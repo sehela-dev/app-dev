@@ -4,6 +4,7 @@ import type { IResponseData } from "@/lib/config";
 import {
   TAdjustPackagePurchaseCredits,
   TGetPackagePurchaseDetail,
+  TManualRolloverPackagePurchase,
   TOverridePackagePurchaseExpiry,
 } from "@/types/package-purchase.interface";
 
@@ -23,6 +24,13 @@ export const adjustPackagePurchaseCredits: TAdjustPackagePurchaseCredits = async
 
 export const overridePackagePurchaseExpiry: TOverridePackagePurchaseExpiry = async ({ id, data, idempotencyKey }) => {
   const res = await axiosx(true).post(`${packagePurchasePath(id)}/expiry-overrides`, data, {
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
+  return res.data;
+};
+
+export const manualRolloverPackagePurchase: TManualRolloverPackagePurchase = async ({ id, data, idempotencyKey }) => {
+  const res = await axiosx(true).post(`${packagePurchasePath(id)}/manual-rollover`, data, {
     headers: { "Idempotency-Key": idempotencyKey },
   });
   return res.data;

@@ -9,7 +9,12 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { useAdjustPackagePurchaseCredits, useOverridePackagePurchaseExpiry, useSharePackagePurchaseAdmin } from "@/hooks/api/mutations/admin";
+import {
+  useAdjustPackagePurchaseCredits,
+  useManualRolloverPackagePurchase,
+  useOverridePackagePurchaseExpiry,
+  useSharePackagePurchaseAdmin,
+} from "@/hooks/api/mutations/admin";
 import { useGetPackagePurchaseDetail } from "@/hooks/api/queries/admin/package-purchase";
 import { useGetCustomers } from "@/hooks/api/queries/admin/customers";
 import { useAdminPermission } from "@/hooks/use-role-access";
@@ -24,8 +29,14 @@ import {
   creditAdjustmentSchema,
   ExpiryOverrideFormValues,
   expiryOverrideSchema,
+  ManualRolloverFormValues,
+  manualRolloverSchema,
 } from "@/resolver";
-import { IPackagePurchaseApiError, IPackagePurchaseErrorResponse } from "@/types/package-purchase.interface";
+import {
+  IPackagePurchaseApiError,
+  IPackagePurchaseErrorResponse,
+  IPackagePurchaseManualRolloverResult,
+} from "@/types/package-purchase.interface";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AxiosError } from "axios";
 import { ArrowLeft, CalendarClock, Loader2, ShieldAlert } from "lucide-react";
@@ -35,10 +46,11 @@ import { Control, FieldPath, FieldValues, FormProvider, useForm, useWatch } from
 import Select from "react-select";
 import { toast } from "sonner";
 
-type DialogKind = "adjust" | "remove-all" | "expiry" | "share" | null;
+type DialogKind = "adjust" | "remove-all" | "expiry" | "share" | "rollover" | null;
 type PendingAction =
   | { kind: "credit-adjustment"; delta: number; reason: string; idempotencyKey?: string }
-  | { kind: "expiry-override"; expiresAt: string; reason: string; idempotencyKey?: string };
+  | { kind: "expiry-override"; expiresAt: string; reason: string; idempotencyKey?: string }
+  | { kind: "manual-rollover"; reason: string; idempotencyKey?: string };
 
 const jakartaFormatter = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -55,16 +67,20 @@ const jakartaDateToExpiryIso = (value: string) => {
   return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 16, 59, 59, 999)).toISOString();
 };
 
-const actionTitle = (action: PendingAction) =>
-  action.kind === "credit-adjustment" ? (action.delta > 0 ? "Add credits" : "Remove credits") : "Set package expiry";
+const actionTitle = (action: PendingAction) => {
+  if (action.kind === "credit-adjustment") return action.delta > 0 ? "Add credits" : "Remove credits";
+  if (action.kind === "manual-rollover") return "Manual rollover";
+  return "Set package expiry";
+};
 
 export const PackagePurchaseDetailPage = () => {
   const router = useRouter();
   const params = useParams<{ id: string; purchaseId: string }>();
-  const { isManager } = useAdminPermission();
+  const { isManager, isAdminOrManager } = useAdminPermission();
   const { data, isLoading, isError, error, refetch } = useGetPackagePurchaseDetail(params.purchaseId);
   const { mutateAsync: adjustCredits, isPending: adjustingCredits } = useAdjustPackagePurchaseCredits();
   const { mutateAsync: overrideExpiry, isPending: overridingExpiry } = useOverridePackagePurchaseExpiry();
+  const { mutateAsync: manualRollover, isPending: rollingOver } = useManualRolloverPackagePurchase();
   const { mutateAsync: sharePurchase, isPending: sharingPurchase } = useSharePackagePurchaseAdmin();
   const [shareEmail, setShareEmail] = useState("");
   const [shareError, setShareError] = useState<string | null>(null);
@@ -90,10 +106,15 @@ export const PackagePurchaseDetailPage = () => {
     defaultValues: { expires_at: "", reason: "" },
     mode: "onChange",
   });
+  const rolloverForm = useForm<ManualRolloverFormValues>({
+    resolver: zodResolver(manualRolloverSchema),
+    defaultValues: { reason: "" },
+    mode: "onChange",
+  });
 
   const purchase = data?.data;
   const balance = purchase?.credits_remaining ?? 0;
-  const isSubmitting = adjustingCredits || overridingExpiry;
+  const isSubmitting = adjustingCredits || overridingExpiry || rollingOver;
   const [adjustmentDirection, adjustmentAmount] = useWatch({
     control: adjustmentForm.control,
     name: ["direction", "amount"],
@@ -105,6 +126,7 @@ export const PackagePurchaseDetailPage = () => {
     setDialog(null);
     setConfirmationError(null);
     setShareError(null);
+    rolloverForm.reset();
   };
 
   const closeShareDialog = () => {
@@ -123,8 +145,10 @@ export const PackagePurchaseDetailPage = () => {
       const message = messages[0] ?? apiError.message;
       if (action.kind === "credit-adjustment") {
         adjustmentForm.setError(field === "delta" ? "amount" : "reason", { message });
-      } else {
+      } else if (action.kind === "expiry-override") {
         expiryForm.setError(field === "expires_at" ? "expires_at" : "reason", { message });
+      } else {
+        rolloverForm.setError("reason", { message });
       }
     });
   };
@@ -135,21 +159,38 @@ export const PackagePurchaseDetailPage = () => {
     setPendingAction(actionWithKey);
     setConfirmationError(null);
     try {
+      let rolloverResult: IPackagePurchaseManualRolloverResult | null = null;
       if (actionWithKey.kind === "credit-adjustment") {
         await adjustCredits({
           id: params.purchaseId,
           data: { delta: actionWithKey.delta, reason: actionWithKey.reason },
           idempotencyKey,
         });
-      } else {
+      } else if (actionWithKey.kind === "expiry-override") {
         await overrideExpiry({
           id: params.purchaseId,
           data: { expires_at: actionWithKey.expiresAt, reason: actionWithKey.reason },
           idempotencyKey,
         });
+      } else {
+        rolloverResult = (
+          await manualRollover({
+            id: params.purchaseId,
+            data: { reason: actionWithKey.reason },
+            idempotencyKey,
+          })
+        ).data;
       }
       setPendingAction(null);
       closeActionDialog();
+      if (actionWithKey.kind === "manual-rollover") {
+        toast.success(rolloverResult?.already_existed ? "Rollover package already exists" : "Manual rollover created", {
+          description: `Rollover package purchase ID: ${rolloverResult?.rollover_package_purchase_id ?? "-"}`,
+          position: "top-center",
+        });
+        await refetch();
+        return;
+      }
       const wasReactivated = purchase?.status === "expired" && actionWithKey.kind === "expiry-override";
       toast.success(wasReactivated ? "Package reactivated" : "Package updated", {
         description: wasReactivated ? "Manage its credits from the member Information tab." : "The package detail has been refreshed.",
@@ -168,11 +209,31 @@ export const PackagePurchaseDetailPage = () => {
       }
       const status = axiosError.response?.status;
       const apiError = axiosError.response?.data?.error;
+      const isManualRollover = actionWithKey.kind === "manual-rollover";
       const message = apiError?.message ?? "Unable to complete this package action. Please try again.";
+      const errorText = isManualRollover && apiError?.code ? `${apiError.code}: ${message}` : message;
       if (status === 400 && apiError) {
         applyFieldErrors(apiError, actionWithKey);
         setPendingAction(null);
-        setConfirmationError(message);
+        setConfirmationError(errorText);
+        if (isManualRollover) {
+          toast.error("Manual rollover failed", { description: errorText, position: "top-center" });
+        }
+        return;
+      }
+      if (isManualRollover && (status === 403 || status === 404 || status === 409 || status === 422)) {
+        setPendingAction(null);
+        setConfirmationError(null);
+        if (status === 404) closeActionDialog();
+        await refetch();
+        toast.error(
+          status === 403
+            ? "Manual rollover forbidden"
+            : status === 404
+              ? "Package purchase not found"
+              : "Manual rollover failed",
+          { description: errorText, position: "top-center" },
+        );
         return;
       }
       if (status === 409 || status === 422) {
@@ -189,7 +250,7 @@ export const PackagePurchaseDetailPage = () => {
         toast.error("Package purchase was not found", { position: "top-center" });
         return;
       }
-      setConfirmationError(status && status >= 500 ? `${message} Retry with the same request.` : message);
+      setConfirmationError(status && status >= 500 ? `${errorText} Retry with the same request.` : errorText);
     }
   };
 
@@ -227,6 +288,12 @@ export const PackagePurchaseDetailPage = () => {
     setPendingAction({ kind: "expiry-override", expiresAt: isoDate, reason: values.reason.trim() });
   };
 
+  const requestManualRolloverConfirmation = async () => {
+    if (!(await rolloverForm.trigger())) return;
+    setConfirmationError(null);
+    setPendingAction({ kind: "manual-rollover", reason: rolloverForm.getValues().reason.trim() });
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -259,6 +326,10 @@ export const PackagePurchaseDetailPage = () => {
     !hasSpend &&
     !isShared &&
     canAdjust;
+  const canManualRollover =
+    purchase.status === "paid" &&
+    purchase.credit_package?.package_type === "purchase" &&
+    isShared;
 
   const handleShare = async () => {
     const trimmed = shareEmail.trim();
@@ -380,6 +451,18 @@ export const PackagePurchaseDetailPage = () => {
                 )}
               </>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {isAdminOrManager && canManualRollover && (
+        <Card>
+          <CardHeader className="font-semibold">Rollover on share</CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-gray-500">Create the sharee rollover manually using the existing rollover rules.</p>
+            <Button variant="outline" onClick={() => setDialog("rollover")}>
+              Manual rollover
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -677,6 +760,35 @@ export const PackagePurchaseDetailPage = () => {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={dialog === "rollover"} onOpenChange={(open) => !open && closeActionDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manual rollover</DialogTitle>
+            <DialogDescription>
+              Create a rollover package for {purchase.shared?.shared_with_user_name ?? "the shared member"} using the existing
+              rollover rules. A reason is required for the audit log.
+            </DialogDescription>
+          </DialogHeader>
+          <FormProvider {...rolloverForm}>
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void requestManualRolloverConfirmation();
+              }}
+            >
+              <ReasonField control={rolloverForm.control} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={closeActionDialog}>
+                  Cancel
+                </Button>
+                <Button type="submit">Review rollover</Button>
+              </DialogFooter>
+            </form>
+          </FormProvider>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(pendingAction)} onOpenChange={(open) => !open && !isSubmitting && setPendingAction(null)}>
         <DialogContent showCloseButton={!isSubmitting}>
           <DialogHeader>
@@ -684,7 +796,9 @@ export const PackagePurchaseDetailPage = () => {
             <DialogDescription>
               {pendingAction?.kind === "credit-adjustment"
                 ? `The remaining balance will change from ${balance} to ${balance + pendingAction.delta}.`
-                : `The expiry will be ${formatJakarta(pendingAction?.expiresAt)}.`}
+                : pendingAction?.kind === "manual-rollover"
+                  ? `A rollover package will be created for ${purchase.shared?.shared_with_user_name ?? "the shared member"} using the existing rollover rules.`
+                  : `The expiry will be ${formatJakarta(pendingAction?.expiresAt)}.`}
             </DialogDescription>
           </DialogHeader>
           {confirmationError && (

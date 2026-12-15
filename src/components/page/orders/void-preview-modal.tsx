@@ -10,10 +10,11 @@ import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Loade
 import { useGetVoidPreview } from "@/hooks/api/queries/admin/orders";
 import { formatCurrency } from "@/lib/helper";
 import { Badge } from "@/components/ui/badge";
-import { useCommitVoidTrx } from "@/hooks/api/mutations/admin";
+import { formatVoidBlockerReasons, useCommitVoidTrx } from "@/hooks/api/mutations/admin";
 import { Input } from "@/components/ui/input";
 import { IVoidPreviewData } from "@/types/orders.interface";
 import { useAdminPermission } from "@/hooks/use-role-access";
+import type { AxiosError } from "axios";
 
 export interface TransactionVoidDialogProps {
   isOpen: boolean;
@@ -45,24 +46,32 @@ export const TransactionVoidDialog = ({ isOpen, onClose, onConfirm, isDisabled =
   const [reason, setReason] = useState("");
   const [selectedDisposition, setSelectedDisposition] = useState("refunded_externally");
   const [externalRefrence, setExternalRefrence] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const { data, isLoading } = useGetVoidPreview(trxId);
+  const { data, isLoading, refetch } = useGetVoidPreview(trxId);
 
   const { mutateAsync, isPending } = useCommitVoidTrx();
 
   const payment = data?.data?.payment || {};
+  const blockers = data?.data?.blockers ?? [];
+  const canVoid = data?.data?.possible === true && blockers.length === 0;
 
   const handleProceedToReason = () => {
-    if (!isManager) return;
-    if (data?.data?.possible && data?.data.blockers?.length === 0) {
-      setStep("reason");
-    }
+    if (!isManager || !canVoid) return;
+    setSubmitError(null);
+    setStep("reason");
   };
 
   const handleSubmitVoid = async () => {
     if (!isManager) return;
+    if (step === "reason" && !canVoid) {
+      setSubmitError("Transaksi ini tidak dapat di-void.");
+      setStep("preview");
+      return;
+    }
     try {
       if (step === "reason") {
+        setSubmitError(null);
         const payload = {
           preview_token: data?.data?.preview_token as string,
           reason: reason.trim(),
@@ -81,7 +90,18 @@ export const TransactionVoidDialog = ({ isOpen, onClose, onConfirm, isDisabled =
         }
       }
     } catch (error) {
-      console.log(error);
+      const response = (error as AxiosError<{ error?: { code?: string; message?: string; details?: { blockers?: { code?: string; message?: string }[] } } }>)
+        ?.response;
+      const apiError = response?.data?.error;
+      const blockerReasons = formatVoidBlockerReasons(apiError?.details?.blockers);
+      const errorText = blockerReasons || (apiError?.code && apiError?.message ? `${apiError.code}: ${apiError.message}` : apiError?.message);
+      if (response?.status === 422 || apiError?.code === "VOID_NOT_ALLOWED") {
+        setSubmitError(errorText || "Transaksi tidak dapat di-void.");
+        setStep("preview");
+        void refetch();
+        return;
+      }
+      setSubmitError(errorText || "Transaksi gagal di-void. Silakan coba lagi.");
     }
   };
 
@@ -90,6 +110,7 @@ export const TransactionVoidDialog = ({ isOpen, onClose, onConfirm, isDisabled =
     setReason("");
     setExternalRefrence("");
     setSelectedDisposition("refunded_externally");
+    setSubmitError(null);
   };
 
   const handleClose = () => {
@@ -113,6 +134,11 @@ export const TransactionVoidDialog = ({ isOpen, onClose, onConfirm, isDisabled =
         ) : (
           <>
             <div className="space-y-6 py-4">
+              {submitError && (
+                <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                  {submitError}
+                </p>
+              )}
               {step === "preview" ? (
                 <PreviewStep data={data} payment={payment} selectedDisposition={selectedDisposition} onDispositionChange={setSelectedDisposition} />
               ) : (
@@ -146,7 +172,8 @@ export const TransactionVoidDialog = ({ isOpen, onClose, onConfirm, isDisabled =
                       !isManager ||
                       isDisabled ||
                       isPending ||
-                      (step === "preview" ? !data?.data?.possible || (data?.data?.blockers?.length ?? 0) > 0 : !reason.trim())
+                      !canVoid ||
+                      (step === "reason" && !reason.trim())
                     }
                   >
                     {isPending && step === "reason" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

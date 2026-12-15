@@ -54,7 +54,7 @@ export interface IPackagePurchaseActionState {
 
 export interface IPackagePurchaseManualAction {
   id: string;
-  action_type: "credit_adjustment" | "expiry_override";
+  action_type: "credit_adjustment" | "expiry_override" | "manual_rollover";
   actor: {
     full_name?: string | null;
     email?: string | null;
@@ -107,10 +107,19 @@ export interface IExpiryOverridePayload {
   reason: string;
 }
 
+export interface IManualRolloverPayload {
+  reason: string;
+}
+
 export interface IPackagePurchaseActionResult {
   status: "succeeded";
   idempotent_replay: boolean;
   action: IPackagePurchaseManualAction;
+}
+
+export interface IPackagePurchaseManualRolloverResult extends IPackagePurchaseActionResult {
+  rollover_package_purchase_id: string;
+  already_existed: boolean;
 }
 
 export interface IPackagePurchaseApiError {
@@ -135,3 +144,8 @@ export type TOverridePackagePurchaseExpiry = (args: {
   data: IExpiryOverridePayload;
   idempotencyKey: string;
 }) => Promise<IResponseData<IPackagePurchaseActionResult>>;
+export type TManualRolloverPackagePurchase = (args: {
+  id: string;
+  data: IManualRolloverPayload;
+  idempotencyKey: string;
+}) => Promise<IResponseData<IPackagePurchaseManualRolloverResult>>;
