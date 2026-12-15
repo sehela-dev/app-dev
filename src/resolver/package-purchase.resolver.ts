@@ -14,7 +14,9 @@ export const expiryOverrideSchema = z.object({
 });
 
 export const clearExpirySchema = z.object({ reason });
+export const manualRolloverSchema = z.object({ reason });
 
 export type CreditAdjustmentFormValues = z.infer<typeof creditAdjustmentSchema>;
 export type ExpiryOverrideFormValues = z.infer<typeof expiryOverrideSchema>;
 export type ClearExpiryFormValues = z.infer<typeof clearExpirySchema>;
+export type ManualRolloverFormValues = z.infer<typeof manualRolloverSchema>;

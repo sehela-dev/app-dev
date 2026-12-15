@@ -17,15 +17,28 @@ export const useCommitVoidTrx = () => {
   });
 };
 
+export const formatVoidBlockerReasons = (blockers?: { code?: string; message?: string }[]) =>
+  (blockers ?? [])
+    .map((blocker) => [blocker.code, blocker.message].filter(Boolean).join(": "))
+    .filter(Boolean)
+    .join("\n");
+
 const useConfig = () => {
   const onError = useCallback((error: AxiosError<any>) => {
     console.log(error);
     if (error?.response && error?.response?.status < 500) {
-      return toast.error(validationStatus(error?.response?.status), {
-        id: "error",
-        description: error?.response?.data.error.message,
-        position: "top-center",
-      });
+      const apiError = error.response.data?.error;
+      const blockers = Array.isArray(apiError?.details?.blockers) ? apiError.details.blockers : [];
+      const blockerReasons = formatVoidBlockerReasons(blockers);
+      const fallback = apiError?.code && apiError?.message ? `${apiError.code}: ${apiError.message}` : apiError?.message;
+      return toast.error(
+        apiError?.code === "VOID_NOT_ALLOWED" ? "Void tidak dapat dilakukan" : validationStatus(error.response.status),
+        {
+          id: "error",
+          description: blockerReasons || fallback || validationStatus(error.response.status),
+          position: "top-center",
+        },
+      );
     }
     return toast.error("Something Wrong!", {
       id: "error",

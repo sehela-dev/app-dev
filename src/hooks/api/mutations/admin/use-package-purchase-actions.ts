@@ -1,4 +1,4 @@
-import { adjustPackagePurchaseCredits, overridePackagePurchaseExpiry, sharePackagePurchaseAdmin } from "@/api-req";
+import { adjustPackagePurchaseCredits, manualRolloverPackagePurchase, overridePackagePurchaseExpiry, sharePackagePurchaseAdmin } from "@/api-req";
 import { TAdjustPackagePurchaseCredits, TOverridePackagePurchaseExpiry } from "@/types/package-purchase.interface";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -11,6 +11,19 @@ export const useOverridePackagePurchaseExpiry = () =>
   useMutation<Awaited<ReturnType<TOverridePackagePurchaseExpiry>>, Error, Parameters<TOverridePackagePurchaseExpiry>[0]>({
     mutationFn: overridePackagePurchaseExpiry,
   });
+
+export const useManualRolloverPackagePurchase = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: manualRolloverPackagePurchase,
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "package-purchase", "detail", variables.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["dashboard", "customers", "member", "member-detail", "detail", "historical-package-purchases"],
+      });
+    },
+  });
+};
 
 export const useSharePackagePurchaseAdmin = () => {
   const queryClient = useQueryClient();
