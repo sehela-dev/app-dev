@@ -12,7 +12,6 @@ export const useAdminPermission = () => {
     return permissions.includes(permission);
   };
   const isManager = role === "manager";
-  const isAdminOrManager = role === "admin" || role === "manager";
 
-  return { can, isManager, isAdminOrManager };
+  return { can, isManager };
 };
