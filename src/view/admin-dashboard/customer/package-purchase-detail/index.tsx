@@ -76,7 +76,7 @@ const actionTitle = (action: PendingAction) => {
 export const PackagePurchaseDetailPage = () => {
   const router = useRouter();
   const params = useParams<{ id: string; purchaseId: string }>();
-  const { isManager, isAdminOrManager } = useAdminPermission();
+  const { isManager } = useAdminPermission();
   const { data, isLoading, isError, error, refetch } = useGetPackagePurchaseDetail(params.purchaseId);
   const { mutateAsync: adjustCredits, isPending: adjustingCredits } = useAdjustPackagePurchaseCredits();
   const { mutateAsync: overrideExpiry, isPending: overridingExpiry } = useOverridePackagePurchaseExpiry();
@@ -328,8 +328,10 @@ export const PackagePurchaseDetailPage = () => {
     canAdjust;
   const canManualRollover =
     purchase.status === "paid" &&
-    purchase.credit_package?.package_type === "purchase" &&
-    isShared;
+    purchase.credit_package?.package_type === "purchase";
+  const rolloverTargetName = isShared
+    ? purchase.shared?.shared_with_user_name ?? "the shared member"
+    : purchase.user?.full_name ?? "the package owner";
 
   const handleShare = async () => {
     const trimmed = shareEmail.trim();
@@ -455,11 +457,11 @@ export const PackagePurchaseDetailPage = () => {
         </Card>
       )}
 
-      {isAdminOrManager && canManualRollover && (
+      {isManager && canManualRollover && (
         <Card>
-          <CardHeader className="font-semibold">Rollover on share</CardHeader>
+          <CardHeader className="font-semibold">Manual rollover</CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-gray-500">Create the sharee rollover manually using the existing rollover rules.</p>
+            <p className="text-sm text-gray-500">Manager mitigation: create a rollover package using the existing rollover rules.</p>
             <Button variant="outline" onClick={() => setDialog("rollover")}>
               Manual rollover
             </Button>
@@ -765,8 +767,8 @@ export const PackagePurchaseDetailPage = () => {
           <DialogHeader>
             <DialogTitle>Manual rollover</DialogTitle>
             <DialogDescription>
-              Create a rollover package for {purchase.shared?.shared_with_user_name ?? "the shared member"} using the existing
-              rollover rules. A reason is required for the audit log.
+              Create a rollover package for {rolloverTargetName} using the existing rollover rules. A reason is required for the
+              audit log.
             </DialogDescription>
           </DialogHeader>
           <FormProvider {...rolloverForm}>
@@ -797,7 +799,7 @@ export const PackagePurchaseDetailPage = () => {
               {pendingAction?.kind === "credit-adjustment"
                 ? `The remaining balance will change from ${balance} to ${balance + pendingAction.delta}.`
                 : pendingAction?.kind === "manual-rollover"
-                  ? `A rollover package will be created for ${purchase.shared?.shared_with_user_name ?? "the shared member"} using the existing rollover rules.`
+                  ? `A rollover package will be created for ${rolloverTargetName} using the existing rollover rules.`
                   : `The expiry will be ${formatJakarta(pendingAction?.expiresAt)}.`}
             </DialogDescription>
           </DialogHeader>
