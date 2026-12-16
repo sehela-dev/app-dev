@@ -327,11 +327,10 @@ export const PackagePurchaseDetailPage = () => {
     !isShared &&
     canAdjust;
   const canManualRollover =
-    purchase.status === "paid" &&
-    purchase.credit_package?.package_type === "purchase";
-  const rolloverTargetName = isShared
-    ? purchase.shared?.shared_with_user_name ?? "the shared member"
-    : purchase.user?.full_name ?? "the package owner";
+    purchase.status === "expired" &&
+    Boolean(purchase.credit_package?.package_type) &&
+    purchase.credit_package?.package_type !== "rollover";
+  const rolloverTargetName = purchase.user?.full_name ?? "the package owner";
 
   const handleShare = async () => {
     const trimmed = shareEmail.trim();
@@ -461,7 +460,7 @@ export const PackagePurchaseDetailPage = () => {
         <Card>
           <CardHeader className="font-semibold">Manual rollover</CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-gray-500">Manager mitigation: create a rollover package using the existing rollover rules.</p>
+            <p className="text-sm text-gray-500">Manager mitigation: roll over this expired package using the existing rollover rules.</p>
             <Button variant="outline" onClick={() => setDialog("rollover")}>
               Manual rollover
             </Button>
@@ -767,8 +766,8 @@ export const PackagePurchaseDetailPage = () => {
           <DialogHeader>
             <DialogTitle>Manual rollover</DialogTitle>
             <DialogDescription>
-              Create a rollover package for {rolloverTargetName} using the existing rollover rules. A reason is required for the
-              audit log.
+              Create a rollover package from this expired package for {rolloverTargetName} using the existing rollover rules. A
+              reason is required for the audit log.
             </DialogDescription>
           </DialogHeader>
           <FormProvider {...rolloverForm}>
@@ -799,7 +798,7 @@ export const PackagePurchaseDetailPage = () => {
               {pendingAction?.kind === "credit-adjustment"
                 ? `The remaining balance will change from ${balance} to ${balance + pendingAction.delta}.`
                 : pendingAction?.kind === "manual-rollover"
-                  ? `A rollover package will be created for ${rolloverTargetName} using the existing rollover rules.`
+                  ? `A rollover package will be created from this expired package for ${rolloverTargetName} using the existing rollover rules.`
                   : `The expiry will be ${formatJakarta(pendingAction?.expiresAt)}.`}
             </DialogDescription>
           </DialogHeader>
