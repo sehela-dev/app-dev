@@ -158,7 +158,7 @@ export const OrderReceiptPage = () => {
             </div>
 
             {data?.data?.items?.map((item, i) =>
-              (item?.booked_for?.length as number) > 0 ? (
+              (item?.booked_for?.length ?? 0) > 1 ? (
                 <div key={i}>
                   {" "}
                   <hr style={{ color: "var(--color-brand-100" }} className="my-4" />
