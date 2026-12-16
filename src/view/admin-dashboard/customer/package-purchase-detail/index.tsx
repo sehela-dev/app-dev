@@ -288,11 +288,14 @@ export const PackagePurchaseDetailPage = () => {
     setPendingAction({ kind: "expiry-override", expiresAt: isoDate, reason: values.reason.trim() });
   };
 
+  /*
+  // Manual rollover dinonaktifkan sementara.
   const requestManualRolloverConfirmation = async () => {
     if (!(await rolloverForm.trigger())) return;
     setConfirmationError(null);
     setPendingAction({ kind: "manual-rollover", reason: rolloverForm.getValues().reason.trim() });
   };
+  */
 
   if (isLoading) {
     return (
@@ -326,10 +329,13 @@ export const PackagePurchaseDetailPage = () => {
     !hasSpend &&
     !isShared &&
     canAdjust;
+  /*
+  // Manual rollover dinonaktifkan sementara.
   const canManualRollover =
     purchase.status === "expired" &&
     Boolean(purchase.credit_package?.package_type) &&
     purchase.credit_package?.package_type !== "rollover";
+  */
   const rolloverTargetName = purchase.user?.full_name ?? "the package owner";
 
   const handleShare = async () => {
@@ -456,6 +462,8 @@ export const PackagePurchaseDetailPage = () => {
         </Card>
       )}
 
+      {/*
+      // Manual rollover dinonaktifkan sementara.
       {isManager && canManualRollover && (
         <Card>
           <CardHeader className="font-semibold">Manual rollover</CardHeader>
@@ -467,6 +475,7 @@ export const PackagePurchaseDetailPage = () => {
           </CardContent>
         </Card>
       )}
+      */}
 
       <HistoryTable
         title="Credit ledger history"
@@ -761,6 +770,8 @@ export const PackagePurchaseDetailPage = () => {
         </DialogContent>
       </Dialog>
 
+      {/*
+      // Manual rollover dinonaktifkan sementara.
       <Dialog open={dialog === "rollover"} onOpenChange={(open) => !open && closeActionDialog()}>
         <DialogContent>
           <DialogHeader>
@@ -789,6 +800,7 @@ export const PackagePurchaseDetailPage = () => {
           </FormProvider>
         </DialogContent>
       </Dialog>
+      */}
 
       <Dialog open={Boolean(pendingAction)} onOpenChange={(open) => !open && !isSubmitting && setPendingAction(null)}>
         <DialogContent showCloseButton={!isSubmitting}>
